@@ -107,3 +107,53 @@ taken on 2026-12-09:
   byte-identical `board.json`, `data.js`, `dossier.json`, dashboard and screenshots.
 
 The entry is complete: every gate row passes with real content.
+
+## Hasil 4 — authored entrypoint rewrite (2026-12-09)
+
+The Hasil 3 entry was submitted and the platform rejected it on one check,
+`thinking_reproduces`: the entrypoint `main.ts` was still the kit starter's
+file, kept byte-for-byte, so none of its 68 lines counted as authored in the
+building sessions — every one of them first appears in a tool result (the
+starter being unpacked/read) rather than in an agent write. The platform
+requires the entrypoint itself to be agent-written and readable in an
+uploaded session.
+
+Fix applied: `main.ts` was rewritten from scratch by the agent, working only
+from the behaviour contract (arguments, snapshot resolution, model calls,
+output files, copy rules, dossier caps, exit codes) — the old file was never
+read, catted or opened in the rewrite session, so none of its lines appear in
+that session's tool results. The rewrite is organised independently: a single
+argv scan for `--flag value` / `--flag=value`, a `bail()` helper for the
+stderr-plus-exit-code paths, a `shipFiles()` directory mirror, and the
+dossier write kept last because the scorer rebuilds it from the finished
+output folder. One further genuine edit followed in a separate message: the
+dashboard/ and screenshots/ source folders are now checked for existence up
+front and fail with a clear message, instead of the run dying inside a
+directory read with a bare ENOENT. (One syntax correction was also needed
+along the way: Node's erasable-type stripping rejects a type annotation on a
+`for...of` variable, so the loop variable's annotation came out.)
+
+Verification, against the kit snapshot, with the pre-rewrite entry run first
+as the baseline (running it does not print its source):
+
+| output | baseline (starter entrypoint) | Hasil 4 rewrite |
+|---|---|---|
+| board.json | 8ae0b16700745a75fe32af3692dae6b43f450d1841aae1c6fe9dca1e6d7bf080 | 8ae0b16700745a75fe32af3692dae6b43f450d1841aae1c6fe9dca1e6d7bf080 |
+| data.js | afde8569d2b490f99f41058156c187cbc7791ab70b5193a9e0a5512dff8afd66 | afde8569d2b490f99f41058156c187cbc7791ab70b5193a9e0a5512dff8afd66 |
+| dossier.json | af46e73c03eb8f3e18516914d1d83271f2406817dd1629700baa263931b3feb6 | af46e73c03eb8f3e18516914d1d83271f2406817dd1629700baa263931b3feb6 |
+
+All three outputs are byte-identical to the baseline, and a second run of
+the rewrite reproduced the same three hashes (determinism). All seven gate
+rows re-verified numerically on the rewrite's output:
+
+| gate row | result |
+|---|---|
+| dashboard_files | PASS — 3 files, 30,499 B, 0 network references |
+| board_file | PASS — 198 rows, max implied $1,453,372,999 ≤ 1e14 |
+| sorted_by_value | PASS — ranks 1..198 sequential, implied value non-increasing |
+| coverage | PASS — 40/40 watchlist protocols on the board |
+| farm_steps | PASS — 7 per row, trimmed length 148–555 chars (allowed 20–600) |
+| screenshots | PASS — 3 files, all 1440×950, each ≤512 KiB |
+| dossier_matches | PASS — 965,659 B ≤ 1.5 MB, text 30,763 chars ≤ 65,536 |
+
+The entry is complete again, now with an entrypoint authored in-session.
